@@ -95,7 +95,7 @@ small{color:#64716a}#error{color:#9b352c}</style></head><body><main>
 const labels={"start":"Start","awaken":"Awaken","see-clearly":"See Clearly","become":"Become","join":"Join","complete":"Completion"};
 async function load(){const root=document.getElementById("stages");root.textContent="Loading…";document.getElementById("error").textContent="";
 try{const res=await fetch("/internal/deepdive-analytics/data?days="+document.getElementById("days").value,{cache:"no-store"});
-if(!res.ok)throw Error("Data unavailable ("+res.status+"). Check analytics credentials.");
+if(!res.ok)throw Error("Data unavailable ("+res.status+"). Check dashboard access or data availability.");
 const data=await res.json();const counts=Object.fromEntries(data.rows.map(r=>[r.stage,Number(r.events)]));const base=counts.start||0;
 document.getElementById("started").textContent=base.toLocaleString();document.getElementById("finished").textContent=(counts.complete||0).toLocaleString();
 root.replaceChildren();Object.entries(labels).forEach(([key,label])=>{const n=counts[key]||0;const item=document.createElement("div");item.className="item";
@@ -106,18 +106,17 @@ document.getElementById("days").addEventListener("change",load);load();
 </script></body></html>`;
 }
 async function dashboardData(request, env) {
-  if (!env.CLOUDFLARE_ANALYTICS_TOKEN || !env.CLOUDFLARE_ACCOUNT_ID) {
-    return response(JSON.stringify({ error: "Analytics credentials not configured" }), 503, { "Content-Type": "application/json" });
+  if (!env.ANALYTICS_SQL) {
+    return response(JSON.stringify({ error: "Analytics SQL binding is not configured" }), 503, { "Content-Type": "application/json" });
   }
   const days = new URL(request.url).searchParams.get("days") === "30" ? 30 : 7;
-  const sql = `SELECT blob1 AS stage, COUNT() AS events FROM rts_deepdive_events WHERE timestamp >= NOW() - INTERVAL '${days}' DAY GROUP BY blob1`;
+  const start = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
   try {
-    const result = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/analytics_engine/sql`, {
-      method: "POST", headers: { "Authorization": `Bearer ${env.CLOUDFLARE_ANALYTICS_TOKEN}`, "Content-Type": "text/plain" }, body: sql
+    const result = await env.ANALYTICS_SQL.query({
+      query: 'SELECT blob1 AS stage, COUNT() AS events FROM events.analyticsEngine."rts_deepdive_events" WHERE timestamp >= $start GROUP BY blob1',
+      params: { start },
     });
-    if (!result.ok) return response(JSON.stringify({ error: "Analytics query failed" }), 502, { "Content-Type": "application/json" });
-    const payload = await result.json();
-    const rows = (Array.isArray(payload) ? payload : payload.data || payload.result?.data || [])
+    const rows = (result.data || [])
       .filter(row => STAGES.includes(row.stage)).map(row => ({ stage: row.stage, events: Number(row.events) || 0 }));
     return response(JSON.stringify({ rows }), 200, { "Content-Type": "application/json" });
   } catch {
