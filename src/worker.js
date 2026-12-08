@@ -150,7 +150,26 @@ export default {
       }
       return response(null, 204);
     }
-    if (url.pathname !== CLICK_ENDPOINT) return env.ASSETS.fetch(request);
+    if (url.pathname === "/api/website-chat") {
+      if (request.method !== "POST") return response("Method not allowed",405,{Allow:"POST"});
+      if (request.headers.get("Origin") !== url.origin) return response("Forbidden",403);
+      if (!request.headers.get("Content-Type")?.startsWith("application/json")) return response("Invalid request",415);
+      try {
+        const reader=request.body?.getReader(); if(!reader) return response("Invalid request",400);
+        const chunks=[];let size=0;
+        while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>96000){await reader.cancel();return response("Payload too large",413);}chunks.push(value);}
+        const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength;}
+        const upstream=await fetch("https://rts-website-chat.vercel.app/api/chat",{method:"POST",headers:{"Content-Type":"application/json","Origin":url.origin},body:bytes,signal:AbortSignal.timeout(60000)});
+        return response(upstream.body,upstream.status,{"Content-Type":"application/json","X-Content-Type-Options":"nosniff"});
+      } catch {return response(JSON.stringify({error:"unavailable"}),503,{"Content-Type":"application/json"});}
+    }
+    if (url.pathname !== CLICK_ENDPOINT) {
+      const asset=await env.ASSETS.fetch(request);
+      if(request.method==="GET"&&asset.ok&&asset.headers.get("Content-Type")?.includes("text/html")){
+        return new HTMLRewriter().on("body",{element(e){e.append('<script defer src="/assets/rts-chat.js?v=1"></script>',{html:true});}}).transform(asset);
+      }
+      return asset;
+    }
     if (request.method !== "POST") {
       return response("Method not allowed", 405, { Allow: "POST" });
     }
