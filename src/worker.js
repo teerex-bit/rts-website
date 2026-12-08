@@ -166,7 +166,7 @@ export default {
     if (url.pathname !== CLICK_ENDPOINT) {
       const asset=await env.ASSETS.fetch(request);
       if(request.method==="GET"&&asset.ok&&asset.headers.get("Content-Type")?.includes("text/html")){
-        return new HTMLRewriter().on("body",{element(e){e.append('<script defer src="/assets/rts-chat.js?v=3"></script>',{html:true});}}).transform(asset);
+        return new HTMLRewriter().on("body",{element(e){e.append('<script defer src="/assets/rts-chat.js?v=4"></script>',{html:true});}}).transform(asset);
       }
       return asset;
     }
