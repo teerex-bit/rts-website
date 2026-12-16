@@ -2,8 +2,19 @@
   "name": "rts-private-editor",
   "main": "src/index.mjs",
   "compatibility_date": "2026-09-07",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": true,
-  "observability": {"logs":{"enabled":true,"invocation_logs":false,"persist":true}},
-  "vars": {"EDITOR_WRITES_ENABLED": "true", "VISUAL_MODEL": "gpt-6"}
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "persist": true
+    }
+  },
+  "vars": {
+    "EDITOR_WRITES_ENABLED": "false",
+    "VISUAL_MODEL": "gpt-6"
+  }
 }
