@@ -33,6 +33,49 @@ function createRepository({appId,privateKey,fetcher=fetch,now=Date.now,readOnly=
    if(file.encoding!=='base64'||typeof file.content!=='string')throw new Error('UNSUPPORTED_CONTENT');
    return {head,html:Buffer.from(file.content,'base64').toString('utf8')};
   },
+  async commitStaticReviewFile(parent,path,html,changeId) {
+   if(readOnly)throw Error('REVIEW_WRITES_DISABLED');
+   const {pathForRoute,CURRENT_ROUTES,PROTECTED_ROUTES}=require('./review-source');
+   if(!CURRENT_ROUTES.filter(r=>!PROTECTED_ROUTES.has(r)).map(pathForRoute).includes(path))throw Error('LOCKED_OR_UNKNOWN_REVIEW_FILE');
+   if(!/^[a-f0-9]{40}$/i.test(parent)||typeof html!=='string'||html.length>2_000_000||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(changeId))throw Error('INVALID_STATIC_REVIEW_FILE');
+   const t=await token(), branch='editor-candidate/'+changeId, prefix='/git/ref/heads/';
+   const ref=await request(REPO+prefix+BRANCH,t);
+   if(ref.object.sha!==parent)throw Error('STALE_CHANGE');
+   let candidate;
+   try{candidate=(await request(REPO+prefix+branch,t)).object.sha;}
+   catch(error){
+    if(error.message!=='GITHUB_REQUEST_FAILED_404')throw error;
+    // Start at the current protected review head, then push the proposed commit.
+    // The next ref update triggers real GitHub Actions validation.
+    await request(REPO+'/git/refs',t,'POST',{ref:'refs/heads/'+branch,sha:parent});
+    candidate=parent;
+   }
+   if(candidate===parent){
+    const base=await request(REPO+'/git/commits/'+parent,t);
+    const tree=await request(REPO+'/git/trees',t,'POST',{base_tree:base.tree.sha,tree:[{path,mode:'100644',type:'blob',content:html}]});
+    const commit=await request(REPO+'/git/commits',t,'POST',{message:'editor: apply approved static review change',tree:tree.sha,parents:[parent]});
+    candidate=commit.sha;
+    await request(REPO+'/git/refs/heads/'+branch,t,'PATCH',{sha:candidate,force:false});
+   }
+   if(!/^[a-f0-9]{40}$/i.test(candidate))throw Error('INVALID_REVIEW_COMMIT');
+   // A retry must never promote a branch altered by someone else.
+   const detail=await request(REPO+'/commits/'+candidate,t);
+   if(detail.parents?.length!==1||detail.parents[0].sha!==parent||detail.files?.length!==1||detail.files[0].filename!==path||detail.files[0].status!=='modified')throw Error('CANDIDATE_MISMATCH');
+   const file=await request(REPO+'/contents/'+path+'?ref='+candidate,t);
+   if(file.encoding!=='base64'||Buffer.from(file.content,'base64').toString('utf8')!==html)throw Error('CANDIDATE_MISMATCH');
+   const runs=await request(REPO+'/actions/runs?head_sha='+candidate+'&event=push',t);
+   const run=runs.workflow_runs?.find(r=>r.head_sha===candidate&&r.head_branch===branch&&r.path?.split('@')[0]==='.github/workflows/editor-review-deploy.yml');
+   if(!run||run.status!=='completed')return {state:'pending',candidateCommit:candidate,branch};
+   if(run.conclusion!=='success')return {state:'failed',candidateCommit:candidate,branch};
+   const jobs=await request(REPO+'/actions/runs/'+run.id+'/jobs',t);
+   const validated=jobs.jobs?.some(j=>j.name==='Validate static website review'&&j.status==='completed'&&j.conclusion==='success');
+   if(!validated)return {state:'failed',candidateCommit:candidate,branch};
+   const fresh=await request(REPO+prefix+BRANCH,t);
+   if(fresh.object.sha!==parent)throw Error('STALE_CHANGE');
+   // Existing branch protection independently enforces the real required check.
+   await request(REPO+'/git/refs/heads/'+BRANCH,t,'PATCH',{sha:candidate,force:false});
+   return {state:'saved',commitSha:candidate};
+  },
   async snapshot() {
    const ref=await read('/git/ref/heads/'+BRANCH);const head=ref.object.sha;
    const file=await read('/contents/'+FILE+'?ref='+head);
@@ -64,3 +107,4 @@ function createRepository({appId,privateKey,fetcher=fetch,now=Date.now,readOnly=
  };
 }
 module.exports={createRepository};
+

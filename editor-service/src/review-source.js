@@ -30,42 +30,30 @@ function resolveNumber(pageNumber) {
  };
  return {pageNumber, route:LEGACY_ROUTES[pageNumber]};
 }
-// Read-only extraction using the runtime HTML parser; never interpret or execute
-// scripts from the source. Only unique heading IDs inside <main> are returned.
-async function collectHeadings(html, Rewriter = globalThis.HTMLRewriter) {
- if (typeof html !== 'string' || typeof Rewriter !== 'function')
-  throw new Error('REVIEW_HTML_PARSER_UNAVAILABLE');
- const found=[], ids=new Map(), allIds=new Map();
- let current=null;
- const parser=new Rewriter()
-  .on('[id]', {element(e){const id=e.getAttribute('id');allIds.set(id,(allIds.get(id)||0)+1);}});
- for(const tag of ['h1','h2','h3']) parser.on('main '+tag+'[id]', {
-   element(e) {
-    const id=e.getAttribute('id');
-    if(!/^[a-zA-Z][a-zA-Z0-9_-]{0,127}$/.test(id))return;
-    const field={fieldId:id,sectionId:'heading',kind:'text',tag:e.tagName,value:'',writable:false};
-    found.push(field);ids.set(id,(ids.get(id)||0)+1);current=field;
-    e.onEndTag(()=>{current=null;});
-   },
-   text(t){if(current)current.value+=t.text;}
-  });
- for(const tag of ['h1','h2','h3'])parser.on('main '+tag+'[id] br',{element(){if(current)current.value+=' ';}});
- await parser.transform(new Response(html)).text();
- return found.filter(f=>ids.get(f.fieldId)===1 && allIds.get(f.fieldId)===1 && f.value.trim())
-  .map(f=>({...f,value:f.value.replace(/\s+/g,' ').trim()}));
+function resolveEdit(args) {
+ if(!args||!Number.isInteger(args.pageNumber))throw Error('INVALID_PAGE_NUMBER');
+ if(args.pageNumber!==0){
+  const selected=resolveNumber(args.pageNumber);
+  if(selected.locked)throw Error('LOCKED_PAGE');
+  if(!selected.route||selected.route!==args.route)throw Error('PAGE_ROUTE_MISMATCH');
+ }
+ const path=pathForRoute(args.route);
+ if(PROTECTED_ROUTES.has(args.route))throw Error('LOCKED_PAGE');
+ return path;
 }
-async function readCurrentPage(repo, args, extract=collectHeadings) {
+async function readCurrentPage(repo,args,extract=require('./static-fields').publicFields,writesEnabled=false){
  const keys=Object.keys(args||{});
- if(keys.length!==1 || !['pageNumber','route'].includes(keys[0]))throw new Error('INVALID_REVIEW_QUERY');
- const selected=keys[0]==='pageNumber'?resolveNumber(args.pageNumber):{route:args.route};
- if(selected.locked || selected.available===false)return selected;
+ if(keys.length!==1||!['pageNumber','route'].includes(keys[0]))throw Error('INVALID_REVIEW_QUERY');
+ const selected=keys[0]==='pageNumber'?resolveNumber(args.pageNumber):{route:args.route,pageNumber:0};
+ if(selected.locked||selected.available===false)return selected;
  const path=pathForRoute(selected.route);
  if(PROTECTED_ROUTES.has(selected.route))return {...selected,locked:true};
  const {head,html}=await repo.readReviewFile(path);
- if(!/^[a-f0-9]{40}$/i.test(head))throw new Error('INVALID_REVIEW_COMMIT');
- const fields=await extract(html);
- return {...selected,available:fields.length>0,...(fields.length===0?{reason:'No unique heading IDs are registered in this static page.'}:{}),sourceCommit:head,reviewUrl:'https://review.reformingthesoul.com'+selected.route,
-  fields,writeState:'disabled-pending-static-review-write-migration',
-  note:'These values were read from current GitHub review source. They are not a confirmation that a deployment or saving pipeline is ready.'};
+ if(!/^[a-f0-9]{40}$/i.test(head))throw Error('INVALID_REVIEW_COMMIT');
+ const fields=(await extract(html)).map(f=>({...f,writable:writesEnabled&&f.writable}));
+ return {...selected,available:fields.length>0,...(fields.length===0?{reason:'No safe static fields found on this page.'}:{}),
+  sourceCommit:head,reviewUrl:'https://review.reformingthesoul.com'+selected.route,fields,
+  writeState:writesEnabled?'review-only-text-link-alt':'disabled',
+  note:'Use the exact route, pageNumber, sectionId, fieldId and kind from this response. A pageNumber of 0 identifies an explicit route, not a historical numbered page. Never edit fields marked non-writable.'};
 }
-module.exports={CURRENT_ROUTES,LEGACY_ROUTES,PROTECTED_ROUTES,pathForRoute,resolveNumber,collectHeadings,readCurrentPage};
+module.exports={CURRENT_ROUTES,LEGACY_ROUTES,PROTECTED_ROUTES,pathForRoute,resolveNumber,resolveEdit,readCurrentPage};
