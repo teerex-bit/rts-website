@@ -79,3 +79,16 @@ test('About and Contact are secondary links in the public footer', async () => {
     assert.match(source, /href=["']\/contact\//);
   }
 });
+
+test('Formation introduction uses the same four elements as See Clearly integration', async () => {
+  const source = await page('/formation/');
+  const progression = source.match(/<ol class="formation-progression"[^>]*>([\s\S]*?)<\/ol>/)?.[1];
+  assert.ok(progression, 'formation progression exists');
+  const rows = [...progression.matchAll(/<li><span>(.*?)<\/span><i[^>]*>.*?<\/i><strong>(.*?)<\/strong><\/li>/g)].map(row => row[1] + ' ' + row[2]);
+  assert.deepEqual(rows, [
+    'What I see shapes what I believe.',
+    'What I believe shapes what I desire.',
+    'What I desire influences what I choose.',
+    'What I choose again and again becomes how I live.'
+  ]);
+});

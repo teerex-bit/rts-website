@@ -1,7 +1,7 @@
 name: Deploy approved editor change to review
 on:
   push:
-    branches: [review, 'editor-candidate/**', 'overview-candidate/2026-12-16-v2', 'codex/rts-editor-static-review-deployment-20261216']
+    branches: [review, 'editor-candidate/**', 'overview-candidate/2026-12-16-v2', 'overview-candidate/2026-12-16-introduction', 'codex/rts-editor-static-review-deployment-20261216']
 permissions:
   contents: read
 concurrency:
@@ -22,10 +22,22 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = "teerex-bit/rts-website"
-          case "$GITHUB_REF" in refs/heads/review|refs/heads/editor-candidate/*|refs/heads/overview-candidate/2026-12-16-v2|refs/heads/codex/rts-editor-static-review-deployment-20261216) ;; *) exit 1 ;; esac
+          case "$GITHUB_REF" in refs/heads/review|refs/heads/editor-candidate/*|refs/heads/overview-candidate/2026-12-16-v2|refs/heads/overview-candidate/2026-12-16-introduction|refs/heads/codex/rts-editor-static-review-deployment-20261216) ;; *) exit 1 ;; esac
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           mapfile -t changed < <(git diff-tree --no-commit-id --name-only -r HEAD)
-          if [ "$(git log -1 --format=%s)" = "overview: apply approved December 16 readability revision" ]; then
+          if [ "$(git log -1 --format=%s)" = "overview: align Formation introduction four-element diagram" ]; then
+            # One-time, owner-approved introduction diagram correction.
+            case "$GITHUB_REF" in refs/heads/review|refs/heads/overview-candidate/2026-12-16-introduction) ;; *) exit 1 ;; esac
+            test "$(git rev-parse HEAD^)" = "939fe78e3067437e9e7f5b1d08a0ac61a01555ca"
+            cat > /tmp/rts-approved-intro.sha256 <<'INTRO_MANIFEST'
+          130c6d52e6d7d8ad234c40e10f220577324f2c812f6455dccfb468455f9deaa8  public/formation/index.html
+          14e4ef3f545f6ca6961b9f6aae173f51f20b1960d728c60425f4cffa31cb9e09  tests/public-reconstruction.test.mjs
+          INTRO_MANIFEST
+            { cut -d' ' -f3 /tmp/rts-approved-intro.sha256; echo ".github/workflows/editor-review-deploy.yml"; } | sort > /tmp/rts-expected-intro
+            printf '%s\n' "${changed[@]}" | sort > /tmp/rts-changed-intro
+            diff -u /tmp/rts-expected-intro /tmp/rts-changed-intro
+            sha256sum --check --strict /tmp/rts-approved-intro.sha256
+          elif [ "$(git log -1 --format=%s)" = "overview: apply approved December 16 readability revision" ]; then
             # Fixed, one-time owner-approved overview revision. The editor allowlist below is unchanged.
             case "$GITHUB_REF" in refs/heads/review|refs/heads/overview-candidate/2026-12-16-v2) ;; *) exit 1 ;; esac
             test "$(git rev-parse HEAD^)" = "c1284f28af7ff6a74fe1921581adfaafbc7be4ce"
@@ -77,7 +89,7 @@ jobs:
   deploy:
     needs: validate
     if: >-
-      github.ref == 'refs/heads/review' && (github.event.head_commit.message == 'editor: apply approved static review change' || github.event.head_commit.message == 'overview: apply approved December 16 readability revision')
+      github.ref == 'refs/heads/review' && (github.event.head_commit.message == 'editor: apply approved static review change' || github.event.head_commit.message == 'overview: apply approved December 16 readability revision' || github.event.head_commit.message == 'overview: align Formation introduction four-element diagram')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -111,7 +123,40 @@ jobs:
             route="/${TARGET_FILE#public/}"
             route="${route%index.html}"
             curl --fail --silent --show-error --location "https://review.reformingthesoul.com${route}?editor_commit=$GITHUB_SHA" --output /tmp/rts-editor-deployed.html
-            cmp "$TARGET_FILE" /tmp/rts-editor-deployed.html
+            if [ "$(git log -1 --format=%s)" = "overview: align Formation introduction four-element diagram" ]; then
+              # Cloudflare can transform head markup; validate the actual complete main DOM.
+              python3 - "$TARGET_FILE" /tmp/rts-editor-deployed.html <<'PYVERIFY'
+          import sys, re
+          from html.parser import HTMLParser
+          class Main(HTMLParser):
+              def __init__(self, source):
+                  super().__init__(convert_charrefs=True)
+                  self.active = False
+                  self.found = False
+                  self.tokens = []
+                  self.feed(source)
+              def handle_starttag(self, tag, attrs):
+                  if tag == "main":
+                      self.active = True
+                      self.found = True
+                  if self.active:
+                      self.tokens.append(("start", tag, sorted(attrs)))
+              def handle_endtag(self, tag):
+                  if self.active:
+                      self.tokens.append(("end", tag))
+                  if tag == "main":
+                      self.active = False
+              def handle_data(self, data):
+                  if self.active and data.strip():
+                      self.tokens.append(("text", re.sub(r"\s+", " ", data).strip()))
+          sources = [Main(open(p, encoding="utf-8-sig").read()) for p in sys.argv[1:]]
+          assert all(x.found for x in sources), "Missing main content"
+          assert sources[0].tokens == sources[1].tokens, "Review main DOM differs"
+          print("Verified exact main markup, attributes and text")
+          PYVERIFY
+            else
+              cmp "$TARGET_FILE" /tmp/rts-editor-deployed.html
+            fi
             echo "Verified review-only page $route"
           done < /tmp/rts-review-targets
           echo "Verified review-only deployment of $GITHUB_SHA"
