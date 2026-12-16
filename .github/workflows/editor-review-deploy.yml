@@ -1,17 +1,15 @@
 name: Deploy approved editor change to review
 on:
   push:
-    branches: [review]
-    paths: ['public/**/index.html', 'public/index.html']
+    branches: [review, 'editor-candidate/**', 'codex/rts-editor-static-review-deployment-20261216']
 permissions:
   contents: read
 concurrency:
   group: rts-website-review-deploy
   cancel-in-progress: false
 jobs:
-  deploy:
-    if: >-
-      github.ref == 'refs/heads/review' && github.event.head_commit.message == 'editor: apply approved static review change'
+  validate:
+    name: Validate static website review
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -24,16 +22,19 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = "teerex-bit/rts-website"
-          test "$GITHUB_REF" = "refs/heads/review"
+          case "$GITHUB_REF" in refs/heads/review|refs/heads/editor-candidate/*|refs/heads/codex/rts-editor-static-review-deployment-20261216) ;; *) exit 1 ;; esac
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git log -1 --format=%s)" = "editor: apply approved static review change"
           mapfile -t changed < <(git diff-tree --no-commit-id --name-only -r HEAD)
           test "${#changed[@]}" = 1
+          if [ "$GITHUB_REF" = "refs/heads/codex/rts-editor-static-review-deployment-20261216" ]; then
+            test "${changed[0]}" = ".github/workflows/editor-review-deploy.yml"
+          else
+          test "$(git log -1 --format=%s)" = "editor: apply approved static review change"
           case "${changed[0]}" in
             public/about/index.html|public/awaken/lesson-1/index.html|public/awaken/lesson-2/index.html|public/become/fruit/index.html|public/become/index.html|public/become/live-with-god/index.html|public/become/practice-forms-the-person/index.html|public/become/whole-person/index.html|public/coming-soon/index.html|public/contact/index.html|public/doorway/index.html|public/join/index.html|public/join/useful/index.html|public/music/index.html|public/see-clearly/index.html|public/see-clearly/integration/index.html|public/see-clearly/lesson-2/index.html|public/see-clearly/part-1/index.html) ;;
             *) echo "Protected or unregistered file: refusing deployment"; exit 1 ;;
           esac
-          echo "TARGET_FILE=${changed[0]}" >> "$GITHUB_ENV"
+          fi
           node <<'NODE'
           const fs=require('fs');
           const cfg=JSON.parse(fs.readFileSync('wrangler.jsonc','utf8'));
@@ -43,6 +44,23 @@ jobs:
           git diff --check HEAD^ HEAD
       - name: Validate static website
         run: node --test tests/*.test.mjs
+  deploy:
+    needs: validate
+    if: >-
+      github.ref == 'refs/heads/review' && github.event.head_commit.message == 'editor: apply approved static review change'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Identify validated changed HTML file
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "TARGET_FILE=$(git diff-tree --no-commit-id --name-only -r HEAD)" >> "$GITHUB_ENV"
       - name: Deploy only the review Worker
         shell: bash
         env:
