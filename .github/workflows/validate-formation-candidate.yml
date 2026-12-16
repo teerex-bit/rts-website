@@ -1,0 +1,49 @@
+name: Validate approved Formation production candidate
+on:
+  push:
+    branches: ['production-candidate/formation-overview-20261216']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 09e4f8aa0c47ffba6ebbddb33f457c8605c8c651
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate exact production candidate without deploying
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "09e4f8aa0c47ffba6ebbddb33f457c8605c8c651"
+          test "$(git rev-parse HEAD^)" = "5deff96590498c2a81fb9dc54f172b5c9e33ffe2"
+          cat > /tmp/rts-approved.sha256 <<'MANIFEST'
+          a8b04347631006e212e018c429a5b5dc9a8132ee6e64689f9d8d6d4cb4d9ed8d  public/formation/index.html
+          b061594197bb74dcba57af28271a02f7295de5118200e435dd17e682e96358f9  public/awaken/lesson-1/index.html
+          d3f13fc73496432f70651caeb7bf10c7050530a1a86edb51f93702dae2c46a36  public/awaken/lesson-2/index.html
+          d238daf601b6202189ae9cc2bc862b923e542336970f8544e4e163e103ee4866  public/see-clearly/index.html
+          6108301f236a3308b150200eaa7fae2e88bef4f1754897d96f56a307a4f8aae1  public/see-clearly/part-1/index.html
+          3854e57b6ba5b0e2ca328a79588f7bfe39734a9ed7644c74bc5b5493cd9178d8  public/see-clearly/lesson-2/index.html
+          4a322719fd120f5a885067d16c8661a638c0b7a51cef4522a8f7a52700ddcf45  public/see-clearly/integration/index.html
+          ef99a4b852cbc92c29caf62b488324d0cdf43a18dfb39bd994a1993c66cf0200  public/become/index.html
+          831a5545ddcccc8d8f754a07306316ade4f34943357a8f2cda113a72c53db075  public/become/live-with-god/index.html
+          79ec4f25b80dd1951c0b41c286b81d8527bfb64a4b9b182bf5628da51acbf1da  public/become/practice-forms-the-person/index.html
+          771ac19f776fd1ad601b51bd165890f4f5b74b3bcee36d7f5162e98e988d1b67  public/become/whole-person/index.html
+          bc0c6a3abab8b7e748549432b4883545af9b0c95159ade1725a54617948411cc  public/become/fruit/index.html
+          e5bb1e13aafc7be8cb465ef698d552111142c62030edb8eedf65f8bee9d2ca33  public/join/index.html
+          69b9df3f5473ec074d128d78aedb9512e932966552732fd1afeee84b1ca2cce3  public/join/useful/index.html
+          5d9826aa13d8e9ed015954008fe3e18a35992cdb119def59612d2a385af919ef  tests/become-design.test.mjs
+          29774d5ab1d2456b49a97f787aa8e919f584a65957333548cbff33d2a2f2f28a  tests/join-design.test.mjs
+          deff7c7e6f52daf104bc007e724f7c8141deb63aff5190b7d32125842fa603b9  tests/public-reconstruction.test.mjs
+          fc64fb0deddf82632399d8f839b2fe97723b1c12e3cc8022c1ffaa78d9b10a20  tests/typography-continuity.test.mjs
+          2eda9d3bbf7694b266c6a20b167a67e2ecad4641eda9328f3e16ad87ee3b207e  tests/overview-readability.test.mjs
+          MANIFEST
+          cut -d' ' -f3 /tmp/rts-approved.sha256 | sort > /tmp/rts-approved-files
+          git diff-tree --no-commit-id --name-only -r HEAD | sort > /tmp/rts-candidate-files
+          diff -u /tmp/rts-approved-files /tmp/rts-candidate-files
+          sha256sum --check --strict /tmp/rts-approved.sha256
+          git diff --check HEAD^ HEAD
+          node --test tests/*.test.mjs
