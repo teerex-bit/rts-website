@@ -34,7 +34,7 @@ assert.match(intro, /href="\/join\/useful\/"/, 'Join introduction advances to th
 assert.match(useful, /God restored your soul to be useful\./, 'conclusion carries the central statement');
 assert.match(useful, /Ephesians 2:10/, 'conclusion includes the biblical anchor');
 assert.match(useful, /href="\/join\/"/, 'conclusion returns to Join');
-assert.match(useful, /href="\/"/, 'conclusion returns to the Formation Journey doorway');
+assert.match(useful, /href="\/">Return Home <span/, 'conclusion button returns to the homepage');
 
 const css = read('public/join/join.css');
 assert.ok(existsSync(new URL('public/assets/page-join/join-community-hero.jpg', root)), 'communal hero asset exists');
