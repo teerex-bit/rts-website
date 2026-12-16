@@ -1,0 +1,109 @@
+name: Validate approved Home and Formation editorial candidate
+on:
+  push:
+    branches: ['production-candidate/home-formation-polish-20261216']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6871a66137cf8c3bc27a52151b81c9ed407d9b25
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate exact production candidate without deploying
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "6871a66137cf8c3bc27a52151b81c9ed407d9b25"
+          test "$(git rev-parse HEAD^)" = "09e4f8aa0c47ffba6ebbddb33f457c8605c8c651"
+          cat > /tmp/rts-approved.sha256 <<'MANIFEST'
+          bfd3942cdb19369905a2a6afe11efcea36dafac15f7845c2a58584b9e8bc60ae  public/formation/index.html
+          74d8366fdb6dd84596a5eb09c050b2530febc5c1e8cc1580bdc8b89d83534286  public/awaken/lesson-1/index.html
+          61b2a3aac487f64409b6401b035b379eb0bba351729107a1a96cca2321874fff  public/awaken/lesson-2/index.html
+          5ed656f9bc3a737d5608cfedcb9809f25cfbf07f88e897db1434887af16b6fff  public/see-clearly/index.html
+          e61746152a4edc0ec798ec7d955a8f9449cf225609519e33bf66b86481ff6d63  public/see-clearly/part-1/index.html
+          615397a4babbca3fddbde9f9507a6ac6c1c1efa1c9214fa2f3b3bc5719fcda1e  public/see-clearly/lesson-2/index.html
+          832c525ab6c1c5b68ed001b454f99468430ad3e9d68f9dd7ea3be4f0d9bc520b  public/see-clearly/integration/index.html
+          903e51935ae56679e8e5c89c31b46132efca6218a117e89d9a284ffc8e6319dd  public/become/index.html
+          73c6a084af9170251e672ed3a9ab2df0f30714e030c773f449c6d3d49eda2554  public/become/live-with-god/index.html
+          970b9858744dea4cce193cffbebe3d52dfff65844a7fdaf66a1310b0f364eed2  public/become/practice-forms-the-person/index.html
+          5f8211d060aeb4ca9a5e2d76444c0ff49ddd0614139aa3a0b881257d1c85cb9a  public/become/whole-person/index.html
+          24e05b8bd3aeb9a63c40f4fca85690796137c5cf12dc55a569a49b1aab165b97  public/become/fruit/index.html
+          57e611d5719b4ba357c7895e2c9669d72f3becc44cad985acaab8f4ed49b8ce1  public/join/index.html
+          495bd3c4c64221a42ae1adf94de64de1639e93703b04d1f0976eaefafbe14cb5  public/join/useful/index.html
+          51874ca04274e347e7f77ba29541a0851d9ef242afbaee33d75feb078fb2841d  tests/public-reconstruction.test.mjs
+          a525fb3437373c9e8de47c24a6f2917ffa0f1ee64a05c96c2d6cef31b54fd3d2  tests/join-design.test.mjs
+          ce02ed907f5c853dfcfbf4492f8eab660445c6da714fd2ee4e3e3d77f09ef2ea  tests/overview-editorial.test.mjs
+          359dfe0b2ab43584d5191e31930ec4100ef4aa44777d255ab29440390be42ea4  public/index.html
+          MANIFEST
+          cut -d' ' -f3 /tmp/rts-approved.sha256 | sort > /tmp/rts-approved-files
+          git diff-tree --no-commit-id --name-only -r HEAD | sort > /tmp/rts-candidate-files
+          diff -u /tmp/rts-approved-files /tmp/rts-candidate-files
+          sha256sum --check --strict /tmp/rts-approved.sha256
+          git diff --check HEAD^ HEAD
+          node --test tests/*.test.mjs
+  responsive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6871a66137cf8c3bc27a52151b81c9ed407d9b25
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Compare desktop and mobile layout with the published baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "6871a66137cf8c3bc27a52151b81c9ed407d9b25"
+          git worktree add --detach /tmp/rts-baseline 09e4f8aa0c47ffba6ebbddb33f457c8605c8c651
+          npm install --prefix /tmp/rts-layout playwright@1.57.0
+          /tmp/rts-layout/node_modules/.bin/playwright install --with-deps chromium
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory public >/tmp/rts-candidate-http.log 2>&1 &
+          python3 -m http.server 8081 --bind 127.0.0.1 --directory /tmp/rts-baseline/public >/tmp/rts-baseline-http.log 2>&1 &
+          cat > /tmp/rts-layout/check.cjs <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          const routes=['/','/formation/','/awaken/lesson-1/','/awaken/lesson-2/','/see-clearly/','/see-clearly/part-1/','/see-clearly/lesson-2/','/see-clearly/integration/','/become/','/become/live-with-god/','/become/practice-forms-the-person/','/become/whole-person/','/become/fruit/','/join/','/join/useful/'];
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            const page=await browser.newPage();
+            let regressions=[],existing=[];
+            async function inspect(port,route,width){
+              await page.setViewportSize({width,height:900});
+              const response=await page.goto('http://127.0.0.1:'+port+route,{waitUntil:'load'});
+              assert.equal(response.status(),200,route);
+              await page.evaluate(()=>document.fonts.ready);
+              return page.evaluate(()=>{
+                const m=document.querySelector('main');
+                if(!m)throw Error('No main content');
+                const w=document.documentElement.clientWidth;
+                const blocks=[...m.querySelectorAll('h1,h2,h3,p,li,blockquote,a')].filter(e=>e.getBoundingClientRect().width>0&&getComputedStyle(e).visibility!=='hidden');
+                const issues=[];
+                if(document.documentElement.scrollWidth>w+2)issues.push('horizontal overflow: '+(document.documentElement.scrollWidth-w));
+                for(const e of blocks){
+                  const b=e.getBoundingClientRect(), c=getComputedStyle(e);
+                  if(b.left<-2||b.right>w+2)issues.push('outside viewport: '+e.tagName+' '+e.textContent.trim().slice(0,42));
+                  if(['hidden','clip'].includes(c.overflowX)&&e.scrollWidth>e.clientWidth+3)issues.push('clipped: '+e.tagName+' '+e.textContent.trim().slice(0,42));
+                }
+                return {issues,headings:blocks.filter(e=>/^H[123]$/.test(e.tagName)).length,main:!!m};
+              });
+            }
+            try {
+              for(const width of [360,390,768,1440])for(const route of routes){
+                const baseline=await inspect(8081,route,width),candidate=await inspect(8080,route,width);
+                if(candidate.issues.length>baseline.issues.length)regressions.push({width,route,baseline:baseline.issues,candidate:candidate.issues});
+                else if(candidate.issues.length)existing.push({width,route,issues:candidate.issues});
+                console.log(width,route,'baseline issues:',baseline.issues.length,'candidate issues:',candidate.issues.length);
+              }
+              console.log('Remaining layout issues:',JSON.stringify(existing));
+              console.log('New layout regressions:',JSON.stringify(regressions));
+              assert.equal(regressions.length,0);
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+          node /tmp/rts-layout/check.cjs
