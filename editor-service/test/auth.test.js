@@ -28,3 +28,35 @@ test('authorization request binds a short-lived browser cookie to the login stat
  assert.equal(record[2].expirationTtl,600);
  assert.equal(new URL(result.headers.get('Location')).searchParams.get('redirect_uri'),ORIGIN+'/github/callback');
 });
+test('unexpected authorization errors record only a safe diagnostic stage and never raw request data',async(t)=>{
+ const {authHandler,ORIGIN}=await import('../src/auth.mjs');
+ const sensitive='fake-private-oauth-value';
+ const logs=[];t.mock.method(console,'error',(...args)=>logs.push(args));
+ const result=await authHandler.fetch(new Request(ORIGIN+'/authorize?state='+sensitive),{
+  OAUTH_PROVIDER:{parseAuthRequest:async()=>{throw Error('Invalid redirect_uri: '+sensitive);}}
+ });
+ assert.equal(result.status,400);
+ assert.equal(await result.text(),'Unable to complete sign-in. Start again.');
+ assert.equal(logs.length,1);
+ assert.deepEqual(logs[0],[{event:'rts_oauth_error',stage:'authorize_parse',reason:'invalid_redirect_uri'}]);
+ assert.equal(JSON.stringify(logs).includes(sensitive),false);
+});
+test('callback and consent failures report the stage without leaking a private OAuth value',async(t)=>{
+ const {authHandler,ORIGIN}=await import('../src/auth.mjs');
+ const sensitive='fake-private-oauth-value';
+ const logs=[];t.mock.method(console,'error',(...args)=>logs.push(args));
+ const callback=await authHandler.fetch(new Request(ORIGIN+'/github/callback?state=state&code='+sensitive,{headers:{Cookie:'__Host-rts-auth=state'}}),{
+  OAUTH_KV:{get:async()=>{throw Error(sensitive);}}
+ });
+ assert.equal(callback.status,400);
+ const consent=await authHandler.fetch(new Request(ORIGIN+'/consent?consent=consent-id&decision=allow',{headers:{Cookie:'__Host-rts-auth=session'}}),{
+  OAUTH_KV:{get:async()=>({session:'session',auth:{scope:['rts:edit']},clientName:'Chat'}),delete:async()=>{}},
+  OAUTH_PROVIDER:{completeAuthorization:async()=>{throw Error(sensitive);}}
+ });
+ assert.equal(consent.status,400);
+ assert.deepEqual(logs,[
+  [{event:'rts_oauth_error',stage:'callback_read_state',reason:'unexpected_error'}],
+  [{event:'rts_oauth_error',stage:'consent_complete_authorization',reason:'unexpected_error'}]
+ ]);
+ assert.equal(JSON.stringify(logs).includes(sensitive),false);
+});
