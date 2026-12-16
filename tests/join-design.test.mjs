@@ -18,7 +18,7 @@ for (const [name, html] of Object.entries({ intro, useful })) {
   assert.match(html, /join\.css\?v=\d+/, `${name} uses the Join stylesheet`);
 }
 
-assert.match(intro, /A restored life becomes available\./, 'Join opens with the approved premise');
+assert.match(intro, /God can use the person you're becoming\./, 'Join opens with the approved premise');
 assert.match(intro, /Notice where God is already at work\./, 'Join introduces attention to God’s work');
 assert.match(intro, /Offer the person you are becoming\./, 'Join introduces availability');
 assert.equal((intro.match(/class="join-preview"/g) || []).length, 2, 'Join has two teaching previews');
@@ -27,7 +27,7 @@ assert.equal(previews.length, 2, 'Join has two complete teaching preview article
 for (const [, preview] of previews) {
   assert.doesNotMatch(preview, /<a\b/, 'teaching previews are not menu links');
 }
-assert.equal((intro.match(/Explored more fully in the deeper-dive curriculum\./g) || []).length, 1, 'Join has one curriculum note');
+assert.equal((intro.match(/Explored more fully in the Deep Dive\./g) || []).length, 1, 'Join has one curriculum note');
 assert.ok(intro.indexOf('class="join-preview"') < intro.indexOf('class="join-transition"'), 'Join previews precede the conclusion transition');
 assert.match(intro, /href="\/join\/useful\/"/, 'Join introduction advances to the conclusion');
 

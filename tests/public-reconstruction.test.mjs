@@ -210,7 +210,7 @@ test('Conversations links to the approved Calendly appointment and has approved 
 
 test('Formation journey retains the approved sequence and closing emphasis', async () => {
   const formation = await page('/formation/');
-  for (const phrase of ['What got attention.', 'Who could be trusted.', 'What failure meant.', 'What God was like.', 'Luke 6:45', 'Romans 8:29']) {
+  for (const phrase of ['How to be noticed.', 'Who I could count on.', 'What mistakes meant.', 'What God was like.', 'Luke 6:45', 'Romans 8:29']) {
     assert.match(formation, new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
   assert.match(await page('/join/useful/'), /God restored your soul to be useful\./);
