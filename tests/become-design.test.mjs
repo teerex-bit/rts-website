@@ -21,16 +21,16 @@ assert.match(pages.intro, /become-ordinary-life-hero-v2\.jpg/, 'intro uses the y
 assert.ok(existsSync(new URL('public/assets/page-become/become-ordinary-life-hero-v2.jpg', root)), 'new hero exists');
 assert.match(pages.intro, /Live With God<sup[^>]*>\*<\/sup>/, 'intro marks Live With God preview');
 assert.match(pages.intro, /The Whole Person<sup[^>]*>\*<\/sup>/, 'intro marks Whole Person preview');
-assert.equal((pages.intro.match(/Explored more fully in the deeper-dive curriculum\./g) || []).length, 1, 'intro has one shared curriculum note');
+assert.equal((pages.intro.match(/Explored more fully in the Deep Dive\./g) || []).length, 1, 'intro has one shared curriculum note');
 
-assert.match(pages.live, /Formation happens in<br>\s*the life you are already<br>\s*living\./, 'live hero has intentional line breaks');
+assert.match(pages.live, /Learn to live<br>\s*with God in your<br>\s*everyday life\./, 'live hero has intentional line breaks');
 assert.match(pages.live, /growth-motif--rhythm/, 'live page uses four-point rhythm motif');
 assert.match(pages.practice, /growth-motif--practice/, 'practice page uses strengthened repeating motif');
 assert.match(pages.whole, /class="whole-hero"/, 'whole-person opens with a distinct editorial hero');
 assert.match(pages.whole, /class="dimension-ledger"/, 'whole-person uses an editorial dimension ledger');
 assert.equal((pages.whole.match(/class="dimension-row"/g) || []).length, 4, 'whole-person presents four connected dimensions');
 assert.match(pages.whole, /class="whole-integration"/, 'whole-person concludes with an integration section');
-assert.match(pages.fruit, /What a changed<br>person looks like\./, 'fruit hero has intentional line breaks');
+assert.match(pages.fruit, /What change looks<br>like in your life\./, 'fruit hero has intentional line breaks');
 assert.match(pages.fruit, /class="fruit-hero-new"/, 'fruit has a distinct culmination hero');
 assert.match(pages.fruit, /class="fruit-field"/, 'fruit uses an open six-part editorial field');
 assert.equal((pages.fruit.match(/<article><span>0[1-6]<\/span>/g) || []).length, 6, 'fruit presents six visible expressions of formation');

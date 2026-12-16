@@ -111,7 +111,7 @@ test('Integration teaching previews use four asterisks and one shared curriculum
     assert.match(row, /<h3>[\s\S]*?<sup class="preview-mark"[^>]*>\*<\/sup><\/h3>/);
   }
   assert.equal((html.match(/class="curriculum-note"/g) ?? []).length, 1);
-  assert.match(html, /\* Explored more fully in the deeper-dive curriculum\./);
+  assert.match(html, /\* Explored more fully in the Deep Dive\./);
 });
 
 test('Become tablet safeguards preserve cinematic and editorial desktop layouts', () => {
@@ -164,9 +164,9 @@ test('Operational labels and text navigation stay readable and touchable across 
 // The mobile rule removes the BR box; it does not insert a space between
 // adjacent text nodes. Check those real heading text nodes after that removal.
 for (const [path, expected] of [
-  ['become/index.html', 'Truth must become a way of living.'],
-  ['become/live-with-god/index.html', 'Formation happens in the life you are already living.'],
-  ['become/practice-forms-the-person/index.html', 'Practice forms the person.'],
+  ['become/index.html', 'What you know becomes how you live.'],
+  ['become/live-with-god/index.html', 'Learn to live with God in your everyday life.'],
+  ['become/practice-forms-the-person/index.html', 'What you practice changes who you become.'],
 ]) {
   test(`${path}: mobile hero break removal preserves word separation`, () => {
     assert.equal(style(sheets.become, '.hero br', 375).display, 'none');
@@ -176,3 +176,16 @@ for (const [path, expected] of [
     assert.equal(mobileText, expected);
   });
 }
+
+test('See Clearly integration contains the approved four formation connections', () => {
+  const html = read('see-clearly/integration/index.html');
+  const chain = html.match(/<div class="chain-lines">([\s\S]*?)<\/div>/)?.[1];
+  assert.ok(chain, 'formation chain is present');
+  const rows = [...chain.matchAll(/<p><strong>(.*?)<\/strong><br>(.*?)<\/p>/g)].map(row => row[1] + ' ' + row[2]);
+  assert.deepEqual(rows, [
+    'What you see shapes what you believe.',
+    'What you believe shapes what you desire.',
+    'What you desire influences what you choose.',
+    'What you choose again and again becomes how you live.'
+  ]);
+});
