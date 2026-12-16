@@ -1,7 +1,7 @@
 name: Deploy approved editor change to review
 on:
   push:
-    branches: [review, 'editor-candidate/**', 'codex/rts-editor-static-review-deployment-20261216']
+    branches: [review, 'editor-candidate/**', 'overview-candidate/2026-12-16', 'codex/rts-editor-static-review-deployment-20261216']
 permissions:
   contents: read
 concurrency:
@@ -17,14 +17,43 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Enforce exact review-only target and one approved static file
+      - name: Enforce exact review-only target and approved change scope
         shell: bash
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = "teerex-bit/rts-website"
-          case "$GITHUB_REF" in refs/heads/review|refs/heads/editor-candidate/*|refs/heads/codex/rts-editor-static-review-deployment-20261216) ;; *) exit 1 ;; esac
+          case "$GITHUB_REF" in refs/heads/review|refs/heads/editor-candidate/*|refs/heads/overview-candidate/2026-12-16|refs/heads/codex/rts-editor-static-review-deployment-20261216) ;; *) exit 1 ;; esac
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           mapfile -t changed < <(git diff-tree --no-commit-id --name-only -r HEAD)
+          if [ "$(git log -1 --format=%s)" = "overview: apply approved December 16 readability revision" ]; then
+            # Fixed, one-time owner-approved overview revision. The editor allowlist below is unchanged.
+            case "$GITHUB_REF" in refs/heads/review|refs/heads/overview-candidate/2026-12-16) ;; *) exit 1 ;; esac
+            test "$(git rev-parse HEAD^)" = "c1284f28af7ff6a74fe1921581adfaafbc7be4ce"
+            cat > /tmp/rts-approved-overview.sha256 <<'MANIFEST'
+          549828c9ab5cf85838d3070713e2ed313a762e11d8fee8a17713e9c500d7c70b  public/formation/index.html
+          6d2d7192c12272d29355d19483d6a5a6a7949dd1cc05d9783233f26027964ad9  public/awaken/lesson-1/index.html
+          7e3413944f7efa7023d90d5902ab3da36437bd054d573f84cd9750471335b4c6  public/awaken/lesson-2/index.html
+          9beaada93b600ea72e327d49a35b76199a967fa76d69285afd04d60fee9def68  public/see-clearly/index.html
+          dedcab55f25840f16151732552790d6559c114bfd207149581843e7203a8d223  public/see-clearly/part-1/index.html
+          5d017584eaeffa95e4b3cf79e56d519ac131aa3094cddd40a752237cc3ea9935  public/see-clearly/lesson-2/index.html
+          0ba190ef16af05d8032f89e59b4bd4653c409cf1c0ae93693eaf487bc6ae31c9  public/see-clearly/integration/index.html
+          9094afbd9139f412c3e1db41252d2e989155feb91a5aaac10c41e7b1cabc7b81  public/become/index.html
+          dde394e9d970f56af34cda6ef5b08b6bce3dbd444d1054ed3a750a2ed55f59be  public/become/live-with-god/index.html
+          4d494cf00f88b44d383c3639bfcf64272b501dd57406f6f0b18d43a96e1ed7b3  public/become/practice-forms-the-person/index.html
+          39293008028b7cb468951ba0118316f9ba72887929adb15e5084aad1004ed6e9  public/become/whole-person/index.html
+          c22543ae32127c0765daa5d7f99aed25c5443c7fd96343bbda0ca2dffda2956e  public/become/fruit/index.html
+          17b89cda7e06a2e01e6195068bbfd041b126df3656a9a5443ba26c466814ef40  public/join/index.html
+          44c5eee901a5a1718d7fb970a368de387138f0d3e3a1c1eb3df05734fd784950  public/join/useful/index.html
+          2c773073f596a3f5758125753a992aafc2e7c089a62f33f5c50c52cf313d0a45  tests/become-design.test.mjs
+          159d58c96edcc9e343d3bb4a7e43664618a39d8251e059ee6e82e423b519c1d9  tests/join-design.test.mjs
+          2e80c2fb0a0c830d73b20fb2ee528412c5360ca75da779c094b1c0649803a623  tests/public-reconstruction.test.mjs
+          4c0ed88ff168a133285d28dbd43a84befa105848d271030257f7c8d28637694b  tests/typography-continuity.test.mjs
+          MANIFEST
+            { cut -d' ' -f3 /tmp/rts-approved-overview.sha256; echo ".github/workflows/editor-review-deploy.yml"; } | sort > /tmp/rts-expected-files
+            printf '%s\n' "${changed[@]}" | sort > /tmp/rts-changed-files
+            diff -u /tmp/rts-expected-files /tmp/rts-changed-files
+            sha256sum --check --strict /tmp/rts-approved-overview.sha256
+          else
           test "${#changed[@]}" = 1
           if [ "$GITHUB_REF" = "refs/heads/codex/rts-editor-static-review-deployment-20261216" ]; then
             test "${changed[0]}" = ".github/workflows/editor-review-deploy.yml"
@@ -34,6 +63,7 @@ jobs:
             public/about/index.html|public/awaken/lesson-1/index.html|public/awaken/lesson-2/index.html|public/become/fruit/index.html|public/become/index.html|public/become/live-with-god/index.html|public/become/practice-forms-the-person/index.html|public/become/whole-person/index.html|public/coming-soon/index.html|public/contact/index.html|public/doorway/index.html|public/join/index.html|public/join/useful/index.html|public/music/index.html|public/see-clearly/index.html|public/see-clearly/integration/index.html|public/see-clearly/lesson-2/index.html|public/see-clearly/part-1/index.html) ;;
             *) echo "Protected or unregistered file: refusing deployment"; exit 1 ;;
           esac
+          fi
           fi
           node <<'NODE'
           const fs=require('fs');
@@ -47,7 +77,7 @@ jobs:
   deploy:
     needs: validate
     if: >-
-      github.ref == 'refs/heads/review' && github.event.head_commit.message == 'editor: apply approved static review change'
+      github.ref == 'refs/heads/review' && (github.event.head_commit.message == 'editor: apply approved static review change' || github.event.head_commit.message == 'overview: apply approved December 16 readability revision')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -55,12 +85,14 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Identify validated changed HTML file
+      - name: Identify validated changed HTML files
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          echo "TARGET_FILE=$(git diff-tree --no-commit-id --name-only -r HEAD)" >> "$GITHUB_ENV"
+          git diff-tree --no-commit-id --name-only -r HEAD | grep -E '^public/.*/index\.html$' > /tmp/rts-review-targets
+          test -s /tmp/rts-review-targets
+          wc -l /tmp/rts-review-targets
       - name: Deploy only the review Worker
         shell: bash
         env:
@@ -71,12 +103,15 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/review | cut -f1)" = "$GITHUB_SHA"
           npx --yes wrangler@4.86.0 deploy --config wrangler.jsonc
-      - name: Verify exact changed review page
+      - name: Verify all exact changed review pages
         shell: bash
         run: |
           set -euo pipefail
-          route="/${TARGET_FILE#public/}"
-          route="${route%index.html}"
-          curl --fail --silent --show-error --location "https://review.reformingthesoul.com${route}?editor_commit=$GITHUB_SHA" --output /tmp/rts-editor-deployed.html
-          cmp "$TARGET_FILE" /tmp/rts-editor-deployed.html
+          while IFS= read -r TARGET_FILE; do
+            route="/${TARGET_FILE#public/}"
+            route="${route%index.html}"
+            curl --fail --silent --show-error --location "https://review.reformingthesoul.com${route}?editor_commit=$GITHUB_SHA" --output /tmp/rts-editor-deployed.html
+            cmp "$TARGET_FILE" /tmp/rts-editor-deployed.html
+            echo "Verified review-only page $route"
+          done < /tmp/rts-review-targets
           echo "Verified review-only deployment of $GITHUB_SHA"
