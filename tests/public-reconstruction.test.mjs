@@ -126,7 +126,7 @@ test('Home exposes four public resource cards in the approved order', async () =
     ['music', '/music/'],
   ]);
   assert.match(cards[0][3], /<h3>Formation<\/h3>/);
-  assert.match(cards[0][3], /Explore the journey of noticing what has formed you and learning to participate with God in who you are becoming\./);
+  assert.match(cards[0][3], /Discover what has shaped you, learn to see clearly, and live with God in your everyday life\./);
   assert.match(cards[0][3], /formation-heart-light-circle\.png/);
   assert.ok(existsSync(new URL('public/assets/icons/formation-heart-light-circle.png', root)));
   assert.match(cards[0][3], /Explore Formation →/);
