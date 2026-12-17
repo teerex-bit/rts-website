@@ -97,3 +97,16 @@
 
 /* Carry the existing soft cream veil behind the final mobile hero statement. */
 @media(max-width:700px){.hero-overlay{background:linear-gradient(180deg,rgba(250,246,239,.97) 0%,rgba(250,246,239,.93) 48%,rgba(250,246,239,.78) 75%,rgba(250,246,239,.68) 90%,rgba(250,246,239,.45) 100%)}}
+
+/* Phone layout: preserve each cause-and-response pair as one vertically read unit. */
+@media(max-width:700px){
+  .notice-pair-head{grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);gap:8px;padding:16px 12px;font-size:10px;line-height:1.4}
+  .notice-pair-head>i:before{content:"\2192";color:var(--gold);font:400 16px/1 Arial,sans-serif}
+  .notice-pair,.formation-progression li{grid-template-columns:minmax(0,1fr);gap:8px;padding:17px 14px 19px;text-align:center}
+  .notice-pair>span,.notice-pair>strong,.formation-progression span,.formation-progression strong{grid-column:1;text-align:center;font-size:19px;line-height:1.35;overflow-wrap:break-word}
+  .notice-pair>strong,.formation-progression strong{color:var(--navy);font-weight:400}
+  .notice-pair>i,.formation-progression .progression-arrow,.journey-arrow{width:26px;height:26px;margin:0 auto;border:0;background:transparent;font-size:21px;transform:rotate(90deg)}
+  .formation-progression span{color:var(--green)}
+  .formation-progression{margin-top:24px}
+  .journey-arrow{margin:8px auto}
+}
