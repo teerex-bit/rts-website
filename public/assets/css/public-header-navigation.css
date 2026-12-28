@@ -114,7 +114,7 @@
   outline-offset: 3px;
 }
 
-@media (max-width: 840px) {
+@media (max-width: 1050px) {
   .public-primary-header__inner {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
