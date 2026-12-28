@@ -87,7 +87,10 @@
       "/see-clearly/lesson-2/index.html",
       "/see-clearly/part-1/",
       "/see-clearly/part-1",
-      "/see-clearly/part-1/index.html"
+      "/see-clearly/part-1/index.html",
+      "/journey/",
+      "/journey",
+      "/journey/index.html"
     ],
     "not_found_handling": "404-page"
   },
