@@ -37,3 +37,8 @@
 
 /* Preserve the approved narrow-screen title fit from the review. */
 @media(max-width:600px){.tj-hero-copy{min-width:0;padding-inline:22px}.transformation-page .tj-hero h1{font-size:clamp(2rem,8.7vw,2.8rem);overflow-wrap:anywhere}}
+
+/* Curriculum identity: use the approved Tree of Life wordmark, not the public flame. */
+.transformation-page .public-primary-header .public-primary-header__brand img.tj-tree-logo{display:block;width:224px;max-width:100%;height:auto;object-fit:contain;filter:none}
+.transformation-page .public-footer .public-footer__brand img.tj-tree-logo{display:block;width:190px;max-width:100%;height:auto;object-fit:contain;background:#fbf8f3;border-radius:4px;filter:none}
+@media(max-width:840px){.transformation-page .public-primary-header .public-primary-header__brand img.tj-tree-logo{width:min(190px,56vw)}.transformation-page .public-footer .public-footer__brand img.tj-tree-logo{width:min(184px,70vw)}}
