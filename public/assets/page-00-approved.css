@@ -118,3 +118,6 @@
   .page00-rule{margin:8px 0 10px}
   .page00-hero__copy>p:not(.page00-hero__question){margin:8px 0}
 }
+
+/* Mobile hero height follows its copy instead of reserving an empty 600px panel. */
+@media(max-width:900px){.page00-hero{min-height:0;padding-bottom:30px}.page00-hero__copy>p:last-child{margin-bottom:0}}
