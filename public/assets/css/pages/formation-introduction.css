@@ -122,3 +122,8 @@
   .hero-callout{display:block;max-width:100%;margin-top:18px;padding:8px 0 8px 14px;font-size:clamp(1.35rem,5.8vw,1.65rem);line-height:1.2}
   .followup{padding-top:36px}
 }
+
+/* Keep the Journey link readable on the dark closing section, including visited state. */
+.closing .curriculum-note a:link,.closing .curriculum-note a:visited{color:#c9dc9c;text-decoration:underline;text-underline-offset:.16em}
+.closing .curriculum-note a:hover{color:#f2f8e6}
+.closing .curriculum-note a:focus-visible{outline:2px solid #c9dc9c;outline-offset:3px}
