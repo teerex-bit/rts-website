@@ -121,3 +121,8 @@
 
 /* Mobile hero height follows its copy instead of reserving an empty 600px panel. */
 @media(max-width:900px){.page00-hero{min-height:0;padding-bottom:30px}.page00-hero__copy>p:last-child{margin-bottom:0}}
+
+/* Journey is the first resource. Give it a full row above the original four cards on larger screens. */
+.page00-resource--journey{grid-column:1/-1;min-height:0}
+.page00-resource--journey .page00-resource__icon{font-size:1.45rem;font-weight:700}
+@media(max-width:680px){.page00-resource--journey{min-height:142px}}
